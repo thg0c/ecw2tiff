@@ -40,7 +40,7 @@ impl<'a> RowReader<'a> {
     ) -> Result<RowReader<'a>> {
         let info = &layout.info;
         let valid = match info.color_model {
-            ColorModel::YCbCr => channels == 3,
+            ColorModel::YCbCr => channels == 3 || (channels == 4 && info.bands >= 4),
             _ => (1..=info.max_channels()).contains(&channels),
         };
         if !valid {
@@ -202,7 +202,7 @@ impl<'a> RowReader<'a> {
         let band = |b: usize| &self.plane[b * len..(b + 1) * len];
         let n = self.col_pos.len();
         match (self.color, self.contiguous) {
-            (ColorModel::YCbCr, Some(s)) => {
+            (ColorModel::YCbCr, Some(s)) if self.channels == 3 => {
                 let (yb, cb, cr) = (&band(0)[s..s + n], &band(1)[s..s + n], &band(2)[s..s + n]);
                 for (((px, &yv), &u), &v) in out
                     .as_chunks_mut::<3>()
@@ -215,10 +215,18 @@ impl<'a> RowReader<'a> {
                     *px = ycc_to_rgb(yv, u, v);
                 }
             }
-            (ColorModel::YCbCr, None) => {
+            (ColorModel::YCbCr, None) if self.channels == 3 => {
                 let (yb, cb, cr) = (band(0), band(1), band(2));
                 for (px, &p) in out.as_chunks_mut::<3>().0.iter_mut().zip(&self.col_pos) {
                     *px = ycc_to_rgb(yb[p], cb[p], cr[p]);
+                }
+            }
+            (ColorModel::YCbCr, _) if self.channels == 4 => {
+                // Experimento REGIS: RGB + banda de opacidade (4ª), sem conversão de cor.
+                let (yb, cb, cr, op) = (band(0), band(1), band(2), band(3));
+                for (px, &p) in out.chunks_exact_mut(4).zip(&self.col_pos) {
+                    let [r, g, b] = ycc_to_rgb(yb[p], cb[p], cr[p]);
+                    px.copy_from_slice(&[r, g, b, to_u8(op[p])]);
                 }
             }
             (_, Some(s)) if self.channels == 1 => {

@@ -146,7 +146,7 @@ impl ImageInfo {
     pub fn max_channels(&self) -> usize {
         match self.color_model {
             ColorModel::Greyscale => 1,
-            ColorModel::YCbCr => 3,
+            ColorModel::YCbCr => if self.bands >= 4 { 4 } else { 3 },
             ColorModel::Unspecified | ColorModel::Multiband | ColorModel::Rgb => self.bands,
         }
     }

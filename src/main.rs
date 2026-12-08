@@ -196,7 +196,7 @@ fn main() {
     let number_y = rh.div_ceil(opts.scale);
 
     let ch = opts.bands.unwrap_or_else(|| h.channels());
-    if opts.bands.is_some() && h.color_model == ColorModel::YCbCr && ch != 3 {
+    if opts.bands.is_some() && h.color_model == ColorModel::YCbCr && ch != 3 && !(ch == 4 && h.bands >= 4) {
         eprintln!("error: --bands {ch}: this is a YCbCr image, which always outputs 3 bands");
         exit(2);
     }
